@@ -1,0 +1,24 @@
+{
+  "entities": {
+    "LostItem": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "itemName": { "type": "string", "maxLength": 100 },
+        "category": { "type": "string", "maxLength": 50 },
+        "location": { "type": "string", "maxLength": 100 },
+        "dateFound": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "retentionDays": { "type": "number", "minimum": 1, "maximum": 365 },
+        "status": { "type": "string", "enum": ["보관중", "반환완료", "이관대상"] },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["itemName", "category", "location", "dateFound", "retentionDays", "status"]
+    }
+  },
+  "firestore": {
+    "lostItems/{itemId}": {
+      "schema": "LostItem",
+      "description": "Lost and found items collection"
+    }
+  }
+}

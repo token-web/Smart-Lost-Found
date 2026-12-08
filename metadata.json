@@ -1,0 +1,6 @@
+{
+  "name": "스마트 분실물 관리 시스템",
+  "description": "분실물 등록, 보관 기한 계산 및 파이어베이스 연동 관리 시스템",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
