@@ -1,17 +1,428 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ko">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>스마트 분실물 관리 시스템</title>
-    <meta name="description" content="분실물 등록, 보관 기한 계산 및 파이어베이스 연동 관리 시스템" />
-    <meta property="og:title" content="스마트 분실물 관리 시스템" />
-    <meta property="og:description" content="분실물 등록, 보관 기한 계산 및 파이어베이스 연동 관리 시스템" />
-    <meta property="og:type" content="website" />
-    <meta name="twitter:card" content="summary_large_image" />
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TastyOrder 분실물 관리 시스템</title>
+  <meta name="description" content="TastyOrder 스마트 분실물 등록, 목록 관리 및 보관 기한 계산 시스템" />
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Alpine.js CDN -->
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <!-- Google Fonts (Pretendard) -->
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <style>
+    body { font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Roboto, 'Helvetica Neue', 'Segoe UI', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', sans-serif; }
+  </style>
+</head>
+<body class="bg-stone-50 text-stone-900 min-h-screen flex flex-col justify-between" x-data="lostFoundApp()">
+
+  <div>
+    <!-- Top App Bar -->
+    <header class="bg-white border-b border-stone-200 sticky top-0 z-30 shadow-xs">
+      <div class="max-w-4xl mx-auto px-4 h-16 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 bg-orange-600 text-white rounded-xl flex items-center justify-center shadow-md shadow-orange-500/20 font-bold text-lg">
+            📦
+          </div>
+          <div>
+            <h1 class="font-extrabold text-lg text-stone-900 tracking-tight">TastyOrder</h1>
+            <p class="text-xs text-stone-500">스마트 분실물 관리 시스템</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button @click="resetToDefaultData()" class="text-xs text-stone-500 hover:text-orange-600 bg-stone-100 px-3 py-1.5 rounded-lg transition-colors font-medium">
+            데이터 초기화
+          </button>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <div class="max-w-4xl mx-auto px-4 flex border-t border-stone-100 overflow-x-auto">
+        <button @click="activeTab = 'register'" :class="activeTab === 'register' ? 'border-orange-600 text-orange-600 font-bold' : 'border-transparent text-stone-600 font-medium hover:text-stone-900'" class="py-3 px-4 border-b-2 text-sm transition-colors whitespace-nowrap flex items-center gap-2">
+          <span>➕</span> 분실물 등록
+        </button>
+        <button @click="activeTab = 'list'" :class="activeTab === 'list' ? 'border-orange-600 text-orange-600 font-bold' : 'border-transparent text-stone-600 font-medium hover:text-stone-900'" class="py-3 px-4 border-b-2 text-sm transition-colors whitespace-nowrap flex items-center gap-2">
+          <span>📋</span> 분실물 목록 및 관리 <span class="bg-orange-100 text-orange-800 text-xs px-2 py-0.5 rounded-full" x-text="items.length"></span>
+        </button>
+        <button @click="activeTab = 'calculator'" :class="activeTab === 'calculator' ? 'border-orange-600 text-orange-600 font-bold' : 'border-transparent text-stone-600 font-medium hover:text-stone-900'" class="py-3 px-4 border-b-2 text-sm transition-colors whitespace-nowrap flex items-center gap-2">
+          <span>🧮</span> 보관기한 계산기
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="max-w-4xl mx-auto px-4 py-6">
+
+      <!-- Notification Toast -->
+      <template x-if="toastMessage">
+        <div class="mb-6 bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-2xl flex items-center gap-3 shadow-xs transition-all">
+          <span>✨</span>
+          <span class="text-sm font-medium" x-text="toastMessage"></span>
+        </div>
+      </template>
+
+      <!-- TAB 1: REGISTER ITEM -->
+      <div x-show="activeTab === 'register'" class="bg-white rounded-3xl border border-stone-200 shadow-sm p-6 sm:p-8 max-w-xl mx-auto">
+        <div class="border-b border-stone-100 pb-4 mb-6">
+          <h2 class="text-xl font-bold text-stone-900">습득물 신규 등록</h2>
+          <p class="text-xs text-stone-500 mt-1">물품명, 분류, 발견장소, 습득일 및 보관기한을 입력해주세요.</p>
+        </div>
+
+        <form @submit.prevent="registerItem" class="space-y-5">
+          <div>
+            <label class="block text-sm font-medium text-stone-700 mb-1.5">물품명 *</label>
+            <input type="text" x-model="form.itemName" placeholder="예: 무선 이어폰 케이스" required class="w-full px-4 py-3 rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-orange-500 text-sm" />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm font-medium text-stone-700 mb-1.5">분류 *</label>
+              <select x-model="form.category" class="w-full px-4 py-3 rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-orange-500 text-sm bg-white">
+                <template x-for="cat in categories" :key="cat">
+                  <option :value="cat" x-text="cat"></option>
+                </template>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-sm font-medium text-stone-700 mb-1.5">발견장소 *</label>
+              <input type="text" x-model="form.location" placeholder="예: 중앙도서관 2층 로비" required class="w-full px-4 py-3 rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-orange-500 text-sm" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm font-medium text-stone-700 mb-1.5">습득일 *</label>
+              <input type="date" x-model="form.dateFound" required class="w-full px-4 py-3 rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-orange-500 text-sm bg-white" />
+            </div>
+
+            <div>
+              <label class="block text-sm font-medium text-stone-700 mb-1.5">보관 기한 (일) *</label>
+              <input type="number" min="1" max="365" x-model.number="form.retentionDays" required class="w-full px-4 py-3 rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-orange-500 text-sm" />
+            </div>
+          </div>
+
+          <div class="bg-amber-50 border border-amber-200 rounded-xl p-4 text-xs text-amber-800 leading-relaxed">
+            <strong>개인정보 보호 안내:</strong> 관련 규정에 따라 이름, 연락처, 학번 등의 개인정보 입력칸은 제공되지 않으며 입력이 금지됩니다.
+          </div>
+
+          <button type="submit" class="w-full bg-orange-600 hover:bg-orange-700 text-white font-semibold py-3.5 px-6 rounded-xl transition-all shadow-lg shadow-orange-500/25 text-sm">
+            등록하기
+          </button>
+        </form>
+      </div>
+
+      <!-- TAB 2: ITEMS LIST & MANAGEMENT -->
+      <div x-show="activeTab === 'list'" class="space-y-6">
+        <!-- Search and Filters -->
+        <div class="bg-white rounded-2xl border border-stone-200 shadow-sm p-4 flex flex-col md:flex-row gap-3 items-center justify-between">
+          <div class="relative w-full md:w-72">
+            <span class="absolute left-3.5 top-3 text-stone-400">🔍</span>
+            <input type="text" x-model="searchQuery" placeholder="물품명 또는 발견장소 검색" class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500" />
+          </div>
+
+          <div class="flex items-center gap-3 w-full md:w-auto">
+            <select x-model="filterCategory" class="border border-stone-200 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-orange-500">
+              <option value="전체">전체 분류</option>
+              <template x-for="cat in categories" :key="cat">
+                <option :value="cat" x-text="cat"></option>
+              </template>
+            </select>
+
+            <select x-model="filterStatus" class="border border-stone-200 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-orange-500">
+              <option value="전체">전체 상태</option>
+              <option value="보관중">보관중</option>
+              <option value="이관대상">이관대상</option>
+              <option value="반환완료">반환완료</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Items Grid -->
+        <template x-if="filteredItems.length === 0">
+          <div class="bg-white rounded-3xl border border-stone-200 p-12 text-center shadow-sm">
+            <p class="text-3xl mb-2">📭</p>
+            <h3 class="text-base font-semibold text-stone-700 mb-1">등록된 분실물이 없습니다</h3>
+            <p class="text-xs text-stone-400">새로운 분실물을 등록하거나 검색 조건을 변경해보세요.</p>
+          </div>
+        </template>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <template x-for="item in filteredItems" :key="item.id">
+            <div class="bg-white rounded-2xl border border-stone-200 shadow-sm p-5 flex flex-col justify-between hover:shadow-md transition-shadow">
+              <div>
+                <div class="flex items-start justify-between gap-2 mb-3">
+                  <span class="text-xs font-semibold px-2.5 py-1 rounded-md bg-stone-100 text-stone-700" x-text="item.category"></span>
+                  <span class="text-xs font-bold px-2.5 py-1 rounded-full border"
+                        :class="{
+                          'bg-emerald-50 text-emerald-700 border-emerald-200': computedStatus(item) === '반환완료',
+                          'bg-rose-50 text-rose-700 border-rose-200': computedStatus(item) === '이관대상',
+                          'bg-blue-50 text-blue-700 border-blue-200': computedStatus(item) === '보관중'
+                        }"
+                        x-text="computedStatus(item)"></span>
+                </div>
+
+                <h3 class="font-bold text-lg text-stone-900 mb-2.5" x-text="item.itemName"></h3>
+
+                <div class="space-y-1.5 text-xs text-stone-600 mb-5">
+                  <p>📍 발견장소: <span class="font-medium text-stone-800" x-text="item.location"></span></p>
+                  <p>📅 습득일: <span class="font-medium text-stone-800" x-text="item.dateFound"></span></p>
+                  <p>⏱️ 보관기한: <span class="font-medium text-stone-800" x-text="item.retentionDays + '일'"></span></p>
+                  
+                  <div class="bg-stone-50 p-2.5 rounded-xl mt-2 border border-stone-100 flex justify-between font-medium">
+                    <span class="text-stone-500">경과일: <strong class="text-stone-800" x-text="elapsedDays(item.dateFound) + '일'"></strong></span>
+                    <template x-if="computedStatus(item) === '보관중'">
+                      <span class="text-blue-600">남은일수: <strong x-text="remainingDays(item) + '일'"></strong></span>
+                    </template>
+                    <template x-if="computedStatus(item) === '이관대상'">
+                      <span class="text-rose-600 font-semibold">기한 경과</span>
+                    </template>
+                    <template x-if="computedStatus(item) === '반환완료'">
+                      <span class="text-emerald-600 font-semibold">반환 완료됨</span>
+                    </template>
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-2 pt-3 border-t border-stone-100">
+                <button @click="toggleReturn(item.id)" 
+                        class="flex-1 py-2 px-3 rounded-xl text-xs font-medium transition-colors flex items-center justify-center gap-1.5"
+                        :class="item.isReturned ? 'bg-stone-100 text-stone-700 hover:bg-stone-200' : 'bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm'">
+                  <span x-text="item.isReturned ? '↩️ 보관중으로 변경' : '✅ 반환완료'"></span>
+                </button>
+                <button @click="deleteItem(item.id)" class="p-2 rounded-xl text-stone-400 hover:text-red-600 hover:bg-red-50 transition-colors" title="삭제">
+                  🗑️
+                </button>
+              </div>
+            </div>
+          </template>
+        </div>
+      </div>
+
+      <!-- TAB 3: CALCULATOR PRACTICE TOOL -->
+      <div x-show="activeTab === 'calculator'" class="bg-white rounded-3xl border border-stone-200 shadow-sm p-6 sm:p-8 max-w-xl mx-auto">
+        <div class="border-b border-stone-100 pb-4 mb-6 flex items-center gap-3">
+          <div class="w-10 h-10 bg-orange-100 text-orange-600 rounded-xl flex items-center justify-center text-lg">
+            🧮
+          </div>
+          <div>
+            <h2 class="text-xl font-bold text-stone-900">보관 기한 계산기 (연습용)</h2>
+            <p class="text-xs text-stone-500">습득일, 기준일, 보관기한(일) 입력 및 경과일 산정</p>
+          </div>
+        </div>
+
+        <div class="space-y-4">
+          <div>
+            <label class="block text-sm font-medium text-stone-700 mb-1.5">습득일 (첫 번째 입력칸)</label>
+            <input type="date" x-model="calc.dateFound" class="w-full px-4 py-3 rounded-xl border border-stone-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-orange-500" />
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-stone-700 mb-1.5">기준일 (두 번째 입력칸)</label>
+            <input type="date" x-model="calc.referenceDate" class="w-full px-4 py-3 rounded-xl border border-stone-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-orange-500" />
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-stone-700 mb-1.5">보관 기한 (일) (세 번째 입력칸)</label>
+            <input type="number" min="1" max="365" x-model.number="calc.retentionDays" class="w-full px-4 py-3 rounded-xl border border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500" />
+          </div>
+
+          <button @click="runCalculator" class="w-full bg-orange-600 hover:bg-orange-700 text-white font-semibold py-3.5 px-6 rounded-xl transition-all shadow-md shadow-orange-500/20 text-sm">
+            계산하기
+          </button>
+
+          <template x-if="calcResult">
+            <div class="mt-6 bg-stone-50 border border-stone-200 rounded-2xl p-6 space-y-4">
+              <h3 class="font-bold text-stone-800 text-sm border-b border-stone-200 pb-2">계산 결과</h3>
+              
+              <div class="grid grid-cols-2 gap-4 text-center">
+                <div class="bg-white p-4 rounded-xl border border-stone-200 shadow-xs">
+                  <span class="text-xs text-stone-500 block mb-1">경과일 (기준일 - 습득일)</span>
+                  <strong class="text-2xl font-bold text-stone-900" x-text="calcResult.elapsedDays + '일'"></strong>
+                </div>
+
+                <div class="bg-white p-4 rounded-xl border border-stone-200 shadow-xs">
+                  <span class="text-xs text-stone-500 block mb-1">판정 결과</span>
+                  <span class="inline-block px-3 py-1 font-bold text-sm rounded-full"
+                        :class="calcResult.isExpired ? 'bg-rose-100 text-rose-800' : 'bg-blue-100 text-blue-800'"
+                        x-text="calcResult.isExpired ? '이관대상' : '보관중'"></span>
+                </div>
+              </div>
+
+              <template x-if="!calcResult.isExpired">
+                <div class="text-center bg-blue-50 text-blue-800 p-3 rounded-xl text-sm font-medium">
+                  남은 일수: <strong x-text="calcResult.remainingDays + '일'"></strong> (보관 기한 - 경과일)
+                </div>
+              </template>
+              <template x-if="calcResult.isExpired">
+                <div class="text-center bg-rose-50 text-rose-800 p-3 rounded-xl text-sm font-medium">
+                  보관 기한이 경과하여 <strong>이관대상</strong>으로 분류됩니다.
+                </div>
+              </template>
+            </div>
+          </template>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- Footer Credit -->
+  <footer class="bg-white border-t border-stone-200 mt-12 py-6 text-center">
+    <p class="text-xs font-semibold text-stone-500">제작자 : 정한열</p>
+  </footer>
+
+  <script>
+    function lostFoundApp() {
+      const todayStr = new Date().toISOString().split('T')[0];
+      const pastDate = (days) => {
+        const d = new Date();
+        d.setDate(d.getDate() - days);
+        return d.toISOString().split('T')[0];
+      };
+
+      const defaultItems = [
+        { id: '1', itemName: '무선 이어폰 케이스', category: '전자기기', location: '학생회관 1층 로비', dateFound: pastDate(5), retentionDays: 30, isReturned: false },
+        { id: '2', itemName: '네이비 접이식 우산', category: '의류/잡화', location: '중앙도서관 2층 열람실', dateFound: pastDate(12), retentionDays: 30, isReturned: false },
+        { id: '3', itemName: '검정색 카드지갑', category: '지갑/카드', location: '공학관 자판기 옆', dateFound: pastDate(35), retentionDays: 30, isReturned: false },
+        { id: '4', itemName: '스테인리스 텀블러', category: '기타', location: '인문관 102호', dateFound: pastDate(8), retentionDays: 14, isReturned: true }
+      ];
+
+      return {
+        activeTab: 'register',
+        toastMessage: '',
+        categories: ['전자기기', '지갑/카드', '의류/잡화', '서적/문구', '귀금속', '기타'],
+        
+        form: {
+          itemName: '',
+          category: '전자기기',
+          location: '',
+          dateFound: todayStr,
+          retentionDays: 30
+        },
+
+        items: JSON.parse(localStorage.getItem('tastyorder_lost_items')) || defaultItems,
+
+        searchQuery: '',
+        filterCategory: '전체',
+        filterStatus: '전체',
+
+        calc: {
+          dateFound: pastDate(10),
+          referenceDate: todayStr,
+          retentionDays: 30
+        },
+        calcResult: null,
+
+        init() {
+          this.saveToStorage();
+        },
+
+        saveToStorage() {
+          localStorage.setItem('tastyorder_lost_items', JSON.stringify(this.items));
+        },
+
+        showToast(msg) {
+          this.toastMessage = msg;
+          setTimeout(() => { this.toastMessage = ''; }, 3500);
+        },
+
+        registerItem() {
+          if (!this.form.itemName.trim() || !this.form.location.trim()) return;
+          const newItem = {
+            id: Date.now().toString(),
+            itemName: this.form.itemName.trim(),
+            category: this.form.category,
+            location: this.form.location.trim(),
+            dateFound: this.form.dateFound,
+            retentionDays: Number(this.form.retentionDays),
+            isReturned: false
+          };
+          this.items.unshift(newItem);
+          this.saveToStorage();
+
+          this.form.itemName = '';
+          this.form.location = '';
+          this.showToast('분실물이 성공적으로 등록되었습니다.');
+          this.activeTab = 'list';
+        },
+
+        toggleReturn(id) {
+          const item = this.items.find(i => i.id === id);
+          if (item) {
+            item.isReturned = !item.isReturned;
+            this.saveToStorage();
+          }
+        },
+
+        deleteItem(id) {
+          if (confirm('정말 이 기록을 삭제하시겠습니까?')) {
+            this.items = this.items.filter(i => i.id !== id);
+            this.saveToStorage();
+            this.showToast('항목이 삭제되었습니다.');
+          }
+        },
+
+        resetToDefaultData() {
+          if (confirm('모의 데이터를 초기화하시겠습니까?')) {
+            this.items = defaultItems;
+            this.saveToStorage();
+            this.showToast('모의 데이터가 초기화되었습니다.');
+          }
+        },
+
+        elapsedDays(dateFoundStr) {
+          const found = new Date(dateFoundStr);
+          const today = new Date();
+          found.setHours(0,0,0,0);
+          today.setHours(0,0,0,0);
+          const diff = today - found;
+          return Math.floor(diff / (1000 * 60 * 60 * 24));
+        },
+
+        computedStatus(item) {
+          if (item.isReturned) return '반환완료';
+          const elapsed = this.elapsedDays(item.dateFound);
+          if (elapsed >= item.retentionDays) return '이관대상';
+          return '보관중';
+        },
+
+        remainingDays(item) {
+          const elapsed = this.elapsedDays(item.dateFound);
+          return Math.max(0, item.retentionDays - elapsed);
+        },
+
+        runCalculator() {
+          const found = new Date(this.calc.dateFound);
+          const ref = new Date(this.calc.referenceDate);
+          found.setHours(0,0,0,0);
+          ref.setHours(0,0,0,0);
+          const diff = ref - found;
+          const elapsed = Math.floor(diff / (1000 * 60 * 60 * 24));
+          const isExpired = elapsed >= this.calc.retentionDays;
+          const remaining = Math.max(0, this.calc.retentionDays - elapsed);
+
+          this.calcResult = {
+            elapsedDays: elapsed,
+            remainingDays: remaining,
+            isExpired: isExpired
+          };
+        },
+
+        get filteredItems() {
+          return this.items.filter(item => {
+            const matchesSearch = item.itemName.toLowerCase().includes(this.searchQuery.toLowerCase()) ||
+                                  item.location.toLowerCase().includes(this.searchQuery.toLowerCase());
+            const matchesCategory = this.filterCategory === '전체' || item.category === this.filterCategory;
+            const status = this.computedStatus(item);
+            const matchesStatus = this.filterStatus === '전체' || status === this.filterStatus;
+            return matchesSearch && matchesCategory && matchesStatus;
+          });
+        }
+      }
+    }
+  </script>
+</body>
 </html>
